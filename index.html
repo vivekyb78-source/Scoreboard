@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xelec Scoreboard Control</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #111; color: #fff; margin: 0; padding: 16px; }
+  h2 { text-align: center; }
+  .status { text-align: center; padding: 8px; border-radius: 8px; margin-bottom: 12px; font-weight: bold; }
+  .disconnected { background: #500; }
+  .connected { background: #050; }
+  .panel { background: #222; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  input[type=text] { flex: 1; padding: 10px; font-size: 16px; border-radius: 8px; border: none; }
+  button { flex: 1; padding: 14px; font-size: 18px; border-radius: 8px; border: none; font-weight: bold; }
+  .red { background: #c33; color: white; }
+  .blue { background: #33c; color: white; }
+  .gray { background: #555; color: white; }
+  .green { background: #383; color: white; }
+  .yellow { background: #b90; color: white; }
+  .big { font-size: 24px; padding: 18px; }
+  #connectBtn { width: 100%; padding: 16px; font-size: 18px; background: #06c; color: white; border: none; border-radius: 8px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<h2>Xelec Scoreboard</h2>
+<div id="status" class="status disconnected">Not connected</div>
+<button id="connectBtn">Connect to Scoreboard</button>
+
+<div class="panel">
+  <div class="row">
+    <button class="red big" onclick="send('RS+')">RED +1</button>
+    <button class="gray big" onclick="send('RS-')">RED -1</button>
+  </div>
+  <div class="row">
+    <button class="blue big" onclick="send('BS+')">BLUE +1</button>
+    <button class="gray big" onclick="send('BS-')">BLUE -1</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <input type="text" id="redName" placeholder="Red abbreviation e.g. RAJ">
+    <button class="red" onclick="send('RN:' + val('redName'))">Set</button>
+  </div>
+  <div class="row">
+    <input type="text" id="redFull" placeholder="Red full name">
+    <button class="red" onclick="send('RF:' + val('redFull'))">Set</button>
+  </div>
+  <div class="row">
+    <input type="text" id="blueName" placeholder="Blue abbreviation e.g. HAR">
+    <button class="blue" onclick="send('BN:' + val('blueName'))">Set</button>
+  </div>
+  <div class="row">
+    <input type="text" id="blueFull" placeholder="Blue full name">
+    <button class="blue" onclick="send('BF:' + val('blueFull'))">Set</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <input type="text" id="timerVal" placeholder="Seconds e.g. 120">
+    <button class="yellow" onclick="send('TM:' + val('timerVal'))">Set Timer</button>
+  </div>
+  <div class="row">
+    <button class="green" onclick="send('TSTART')">START</button>
+    <button class="gray" onclick="send('TSTOP')">PAUSE</button>
+  </div>
+  <div class="row">
+    <button class="gray" onclick="send('TM+:10')">+10s</button>
+    <button class="gray" onclick="send('TM-:10')">-10s</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <input type="text" id="headerLeft" placeholder="e.g. WW 46">
+    <button class="gray" onclick="send('HL:' + val('headerLeft'))">Set</button>
+  </div>
+  <div class="row">
+    <input type="text" id="headerRight" placeholder="e.g. S/F">
+    <button class="gray" onclick="send('HR:' + val('headerRight'))">Set</button>
+  </div>
+</div>
+
+<script>
+const SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+const CHAR_UUID     = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+let characteristic = null;
+
+function val(id) {
+  return document.getElementById(id).value.trim().toUpperCase();
+}
+
+function setStatus(connected) {
+  const el = document.getElementById('status');
+  el.textContent = connected ? "Connected" : "Not connected";
+  el.className = "status " + (connected ? "connected" : "disconnected");
+}
+
+async function connect() {
+  try {
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: "Xelec_Scoreboard" }],
+      optionalServices: [SERVICE_UUID]
+    });
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    characteristic = await service.getCharacteristic(CHAR_UUID);
+    setStatus(true);
+
+    device.addEventListener('gattserverdisconnected', () => {
+      setStatus(false);
+      characteristic = null;
+    });
+  } catch (err) {
+    alert("Connection failed: " + err);
+  }
+}
+
+async function send(cmd) {
+  if (!characteristic) {
+    alert("Not connected yet - tap Connect first");
+    return;
+  }
+  const encoder = new TextEncoder();
+  await characteristic.writeValueWithoutResponse(encoder.encode(cmd));
+}
+
+document.getElementById('connectBtn').addEventListener('click', connect);
+</script>
+
+</body>
+</html>
